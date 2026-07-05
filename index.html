@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>コードスニペット 読解クイズ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  pre.code-block {
+    background: #1e1e2e;
+    color: #cdd6f4;
+    border-radius: 8px;
+    padding: 1rem;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 0.9rem;
+    overflow-x: auto;
+    line-height: 1.6;
+    tab-size: 4;
+  }
+  .kw { color: #cba6f7; }
+  .fn { color: #89b4fa; }
+  .str { color: #a6e3a1; }
+  .num { color: #fab387; }
+  .cm { color: #6c7086; font-style: italic; }
+  .op { color: #89dceb; }
+  .var { color: #cdd6f4; }
+  .builtin { color: #f38ba8; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-8px)} 75%{transform:translateX(8px)} }
+  @keyframes bounce { 0%,100%{transform:scale(1)} 50%{transform:scale(1.05)} }
+  @keyframes timer-pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+  .shake { animation: shake 0.3s ease; }
+  .bounce { animation: bounce 0.3s ease; }
+  .timer-pulse { animation: timer-pulse 0.5s ease infinite; }
+  .option-btn { transition: all 0.15s ease; }
+  .option-btn:hover:not(:disabled) { transform: translateY(-2px); }
+</style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+<div class="max-w-3xl mx-auto px-4 py-6">
+
+  <!-- Header -->
+  <div class="text-center mb-6">
+    <h1 class="text-3xl font-bold text-purple-400 mb-1">コードスニペット 読解クイズ</h1>
+    <p class="text-gray-400 text-sm">コードを読んで正しい答えを選ぼう</p>
+  </div>
+
+  <!-- Setup Screen -->
+  <div id="setup-screen" class="space-y-6">
+    <div class="bg-gray-900 rounded-xl p-6 border border-gray-700">
+      <h2 class="text-lg font-semibold mb-4 text-gray-200">クイズ設定</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div>
+          <label class="block text-sm text-gray-400 mb-2">難易度</label>
+          <select id="difficulty" class="w-full bg-gray-800 border border-gray-600 rounded-lg px-3 py-2 text-gray-200 focus:outline-none focus:border-purple-500">
+            <option value="all">全て</option>
+            <option value="beginner">入門</option>
+            <option value="intermediate">中級</option>
+            <option value="advanced">上級</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm text-gray-400 mb-2">言語</label>
+          <select id="language" class="w-full bg-gray-800 border border-gray-600 rounded-lg px-3 py-2 text-gray-200 focus:outline-none focus:border-purple-500">
+            <option value="all">全て</option>
+            <option value="python">Python</option>
+            <option value="javascript">JavaScript</option>
+            <option value="other">その他</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm text-gray-400 mb-2">タイマー</label>
+          <select id="timer-mode" class="w-full bg-gray-800 border border-gray-600 rounded-lg px-3 py-2 text-gray-200 focus:outline-none focus:border-purple-500">
+            <option value="off">なし</option>
+            <option value="30">30秒/問</option>
+            <option value="60">60秒/問</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div id="stats-panel" class="bg-gray-900 rounded-xl p-4 border border-gray-700">
+      <h2 class="text-sm font-semibold mb-3 text-gray-400">過去の成績</h2>
+      <div class="grid grid-cols-3 gap-4 text-center">
+        <div><div id="stat-total" class="text-2xl font-bold text-purple-400">0</div><div class="text-xs text-gray-500">総プレイ数</div></div>
+        <div><div id="stat-accuracy" class="text-2xl font-bold text-green-400">0%</div><div class="text-xs text-gray-500">正答率</div></div>
+        <div><div id="stat-best" class="text-2xl font-bold text-yellow-400">0</div><div class="text-xs text-gray-500">最高スコア</div></div>
+      </div>
+    </div>
+
+    <button id="start-btn" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-4 rounded-xl text-lg transition-colors" aria-label="クイズを開始">
+      クイズ開始
+    </button>
+  </div>
+
+  <!-- Quiz Screen -->
+  <div id="quiz-screen" class="hidden space-y-4">
+    <!-- Progress & Timer Bar -->
+    <div class="bg-gray-900 rounded-xl p-4 border border-gray-700">
+      <div class="flex justify-between items-center mb-2">
+        <span id="progress-text" class="text-sm text-gray-400"></span>
+        <div class="flex items-center gap-4">
+          <span id="score-display" class="text-sm font-bold text-purple-400"></span>
+          <span id="timer-display" class="text-sm font-mono font-bold text-orange-400 hidden"></span>
+        </div>
+      </div>
+      <div class="w-full bg-gray-700 rounded-full h-2">
+        <div id="progress-bar" class="bg-purple-500 h-2 rounded-full transition-all duration-300" style="width:0%"></div>
+      </div>
+      <div id="timer-bar-wrap" class="mt-2 hidden">
+        <div class="w-full bg-gray-700 rounded-full h-1.5">
+          <div id="timer-bar" class="bg-orange-500 h-1.5 rounded-full transition-none" style="width:100%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Question -->
+    <div class="bg-gray-900 rounded-xl p-5 border border-gray-700">
+      <div class="flex items-center gap-2 mb-3">
+        <span id="q-badge-diff" class="text-xs px-2 py-0.5 rounded-full bg-blue-800 text-blue-200"></span>
+        <span id="q-badge-lang" class="text-xs px-2 py-0.5 rounded-full bg-green-800 text-green-200"></span>
+        <span id="q-badge-type" class="text-xs px-2 py-0.5 rounded-full bg-yellow-800 text-yellow-200"></span>
+      </div>
+      <p id="question-text" class="text-gray-200 font-semibold mb-4 text-base"></p>
+      <pre id="code-display" class="code-block whitespace-pre text-sm"></pre>
+    </div>
+
+    <!-- Options -->
+    <div id="options-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="回答の選択肢"></div>
+
+    <!-- Explanation -->
+    <div id="explanation-panel" class="hidden bg-gray-900 rounded-xl p-5 border border-gray-700">
+      <div class="flex items-center gap-2 mb-2">
+        <span id="result-icon" class="text-xl"></span>
+        <span id="result-text" class="font-bold text-base"></span>
+      </div>
+      <p id="explanation-text" class="text-gray-300 text-sm leading-relaxed"></p>
+      <button id="next-btn" class="mt-4 w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 rounded-lg transition-colors" aria-label="次の問題へ">
+        次の問題 →
+      </button>
+    </div>
+  </div>
+
+  <!-- Result Screen -->
+  <div id="result-screen" class="hidden space-y-5">
+    <div class="bg-gray-900 rounded-xl p-6 border border-gray-700 text-center">
+      <div id="result-emoji" class="text-5xl mb-3"></div>
+      <h2 class="text-2xl font-bold text-gray-100 mb-1">クイズ終了！</h2>
+      <div id="final-score" class="text-4xl font-bold text-purple-400 my-3"></div>
+      <div class="grid grid-cols-3 gap-4 mt-4 text-center">
+        <div><div id="r-correct" class="text-xl font-bold text-green-400"></div><div class="text-xs text-gray-500">正解</div></div>
+        <div><div id="r-wrong" class="text-xl font-bold text-red-400"></div><div class="text-xs text-gray-500">不正解</div></div>
+        <div><div id="r-accuracy" class="text-xl font-bold text-yellow-400"></div><div class="text-xs text-gray-500">正答率</div></div>
+      </div>
+    </div>
+
+    <!-- Review list -->
+    <div id="review-list" class="space-y-2"></div>
+
+    <div class="grid grid-cols-2 gap-3">
+      <button id="retry-btn" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 rounded-xl transition-colors" aria-label="もう一度プレイ">もう一度</button>
+      <button id="back-btn" class="bg-gray-700 hover:bg-gray-600 text-white font-bold py-3 rounded-xl transition-colors" aria-label="設定画面に戻る">設定に戻る</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ====== QUIZ DATA (50+ questions) ======
+const QUESTIONS = [
+  // PYTHON - BEGINNER
+  {
+    id:1, lang:'python', diff:'beginner', type:'output',
+    question:'このコードの出力は？',
+    code:`x = 5\nprint(x * 2 + 1)`,
+    options:['10','11','12','9'],
+    answer:1, explanation:'5×2=10、10+1=11 が出力されます。'
+  },
+  {
+    id:2, lang:'python', diff:'beginner', type:'output',
+    question:'このコードの出力は？',
+    code:`name = "Alice"\nprint("Hello, " + name + "!")`,
+    options:['Hello Alice!','Hello, Alice!','Hello,Alice!','エラー'],
+    answer:1, explanation:'文字列連結で "Hello, " + "Alice" + "!" = "Hello, Alice!" になります。'
+  },
+  {
+    id:3, lang:'python', diff:'beginner', type:'value',
+    question:'変数 result の値は？',
+    code:`nums = [1, 2, 3, 4, 5]\nresult = sum(nums)`,
+    options:['12','15','10','5'],
+    answer:1, explanation:'sum([1,2,3,4,5]) = 1+2+3+4+5 = 15 です。'
+  },
+  {
+    id:4, lang:'python', diff:'beginner', type:'output',
+    question:'このコードは何を出力する？',
+    code:`for i in range(3):\n    print(i)`,
+    options:['1 2 3','0 1 2 3','0 1 2','0 1'],
+    answer:2, explanation:'range(3) は 0,1,2 を生成します（3は含まない）。'
+  },
+  {
+    id:5, lang:'python', diff:'beginner', type:'bug',
+    question:'このコードのバグはどれ？',
+    code:`x = 10\ny = "5"\nresult = x + y\nprint(result)`,
+    options:['xの型が間違い','yの型が間違い','printの書き方が間違い','バグはない'],
+    answer:1, explanation:'y が文字列 "5" なので int と str を + できず TypeError が発生します。y = 5（整数）にする必要があります。'
+  },
+  {
+    id:6, lang:'python', diff:'beginner', type:'value',
+    question:'変数 lst の長さは？',
+    code:`lst = [1, [2, 3], 4]\nlen(lst)`,
+    options:['2','3','4','5'],
+    answer:1, explanation:'lst は [1, [2,3], 4] の3要素。ネストされたリストも1要素として数えます。'
+  },
+  {
+    id:7, lang:'python', diff:'beginner', type:'output',
+    question:'このコードの出力は？',
+    code:`print(10 // 3)`,
+    options:['3.33','3','4','2'],
+    answer:1, explanation:'// は整数除算（切り捨て）です。10÷3=3.33... → 3。'
+  },
+  {
+    id:8, lang:'python', diff:'beginner', type:'calc',
+    question:'このコードは何を計算している？',
+    code:`n = 7\nresult = n % 2 == 0`,
+    options:['7が偶数か判定','7の余りを計算','7を2で割る','7以下か判定'],
+    answer:0, explanation:'n % 2 == 0 は n が偶数かどうかを bool で返します。7は奇数なので False。'
+  },
+  // PYTHON - INTERMEDIATE
+  {
+    id:9, lang:'python', diff:'intermediate', type:'output',
+    question:'このコードの出力は？',
+    code:`lst = [1, 2, 3, 4, 5]\nprint(lst[1:3])`,
+    options:['[1, 2]','[2, 3]','[2, 3, 4]','[1, 2, 3]'],
+    answer:1, explanation:'スライス [1:3] はインデックス1から3未満 → lst[1]=2, lst[2]=3 → [2, 3]。'
+  },
+  {
+    id:10, lang:'python', diff:'intermediate', type:'output',
+    question:'このコードの出力は？',
+    code:`d = {"a": 1, "b": 2}\nprint(d.get("c", 0))`,
+    options:['None','KeyError','0',''''],
+    answer:2, explanation:'dict.get(key, default) はキーが存在しない場合にデフォルト値を返します。"c" は存在しないので 0。'
+  },
+  {
+    id:11, lang:'python', diff:'intermediate', type:'value',
+    question:'変数 result の値は？',
+    code:`nums = [1, 2, 3, 4, 5]\nresult = [x**2 for x in nums if x % 2 != 0]`,
+    options:['[1, 9, 25]','[4, 16]','[1, 4, 9, 16, 25]','[1, 3, 5]'],
+    answer:0, explanation:'奇数(1,3,5)の2乗 → [1, 9, 25]。'
+  },
+  {
+    id:12, lang:'python', diff:'intermediate', type:'output',
+    question:'このコードの出力は？',
+    code:`def greet(name, greeting="Hello"):\n    return f"{greeting}, {name}!"\n\nprint(greet("Bob"))`,
+    options:['Hello, Bob!','Hello Bob!','エラー','greeting, Bob!'],
+    answer:0, explanation:'デフォルト引数 greeting="Hello" が使われ "Hello, Bob!" が返ります。'
+  },
+  {
+    id:13, lang:'python', diff:'intermediate', type:'value',
+    question:'変数 x の値は？',
+    code:`x = [1, 2, 3]\ny = x\ny.append(4)\n# x は？`,
+    options:['[1, 2, 3]','[1, 2, 3, 4]','エラー','None'],
+    answer:1, explanation:'リストは参照コピーなので y = x は同じオブジェクトを指します。y.append(4) で x も変更されます。'
+  },
+  {
+    id:14, lang:'python', diff:'intermediate', type:'output',
+    question:'このコードの出力は？',
+    code:`try:\n    print(1 / 0)\nexcept ZeroDivisionError:\n    print("zero!")`,
+    options:['Inf','ZeroDivisionError','zero!','0'],
+    answer:2, explanation:'1/0 は ZeroDivisionError → except 節が実行され "zero!" が出力。'
+  },
+  {
+    id:15, lang:'python', diff:'intermediate', type:'bug',
+    question:'このコードのバグはどれ？',
+    code:`def factorial(n):\n    if n == 0:\n        return 1\n    return n * factorial(n)  # BUG`,
+    options:['base caseが間違い','再帰引数がn-1ではなくnのまま','戻り値の型が違う','関数名が予約語'],
+    answer:1, explanation:'factorial(n) と呼んでいるため無限再帰になります。factorial(n-1) が正解。'
+  },
+  // PYTHON - ADVANCED
+  {
+    id:16, lang:'python', diff:'advanced', type:'output',
+    question:'このコードの出力は？',
+    code:`def make_counter():\n    count = [0]\n    def inc():\n        count[0] += 1\n        return count[0]\n    return inc\n\nc = make_counter()\nprint(c(), c())`,
+    options:['0 0','1 1','1 2','エラー'],
+    answer:2, explanation:'クロージャ。count[0] はリストで保持されているため c() を呼ぶたびにインクリメントされます。1, 2。'
+  },
+  {
+    id:17, lang:'python', diff:'advanced', type:'value',
+    question:'このコードの出力は？',
+    code:`a = [1, 2, 3]\nb = a[:]\nb[0] = 99\nprint(a[0])`,
+    options:['99','1','3','エラー'],
+    answer:1, explanation:'a[:] はシャローコピーを作るので b と a は別オブジェクト。a[0] は変わらず 1。'
+  },
+  {
+    id:18, lang:'python', diff:'advanced', type:'calc',
+    question:'このデコレータは何をしている？',
+    code:`import time\ndef timer(func):\n    def wrapper(*args, **kwargs):\n        start = time.time()\n        result = func(*args, **kwargs)\n        print(time.time() - start)\n        return result\n    return wrapper`,
+    options:['関数の実行時間を計測','関数をキャッシュする','引数を検証する','非同期にする'],
+    answer:0, explanation:'func 実行前後の time.time() 差を出力する計測デコレータです。'
+  },
+  {
+    id:19, lang:'python', diff:'advanced', type:'output',
+    question:'このコードの出力は？',
+    code:`gen = (x*x for x in range(5))\nprint(next(gen))\nprint(next(gen))`,
+    options:['0 1','0 4','1 4','0 0'],
+    answer:0, explanation:'ジェネレータ式。next() を呼ぶたびに1つずつ値を生成します。最初は 0²=0、次は 1²=1。'
+  },
+  {
+    id:20, lang:'python', diff:'advanced', type:'bug',
+    question:'このコードの問題は？',
+    code:`def add_to_list(item, lst=[]):\n    lst.append(item)\n    return lst\n\nprint(add_to_list(1))\nprint(add_to_list(2))`,
+    options:['デフォルト引数がミュータブル（共有バグ）','型エラー','再帰エラー','インデントエラー'],
+    answer:0, explanation:'Pythonのデフォルト引数はモジュール読み込み時に1度だけ評価されます。lst=[] が呼び出しをまたいで共有されるため [1] → [1,2] になります。'
+  },
+  // JAVASCRIPT - BEGINNER
+  {
+    id:21, lang:'javascript', diff:'beginner', type:'output',
+    question:'このコードの出力は？',
+    code:`console.log(typeof null);`,
+    options:['null','undefined','object','string'],
+    answer:2, explanation:'"object" です。typeof null は歴史的バグで "object" を返します（JavaScriptの有名な仕様）。'
+  },
+  {
+    id:22, lang:'javascript', diff:'beginner', type:'output',
+    question:'このコードの出力は？',
+    code:`console.log(1 + "2");`,
+    options:['3','12','"12"','NaN'],
+    answer:1, explanation:'数値 + 文字列は文字列連結になります。1 が "1" に変換され "1" + "2" = "12"。'
+  },
+  {
+    id:23, lang:'javascript', diff:'beginner', type:'output',
+    question:'このコードの出力は？',
+    code:`let x = 5;\nconsole.log(x++);`,
+    options:['6','5','4','undefined'],
+    answer:1, explanation:'後置インクリメント x++ は、現在の値 5 を返してから x を 6 にします。'
+  },
+  {
+    id:24, lang:'javascript', diff:'beginner', type:'value',
+    question:'変数 arr の長さは？',
+    code:`const arr = [1, 2, 3];\narr.push(4);\narr.push(5);`,
+    options:['3','4','5','6'],
+    answer:2, explanation:'初期3要素 + push で2つ追加 → 5。'
+  },
+  {
+    id:25, lang:'javascript', diff:'beginner', type:'output',
+    question:'このコードの出力は？',
+    code:`console.log(0 == false);\nconsole.log(0 === false);`,
+    options:['true false','false true','true true','false false'],
+    answer:0, explanation:'== は型変換あり（0 == false は true）、=== は型変換なし（0 !== false で false）。'
+  },
+  {
+    id:26, lang:'javascript', diff:'beginner', type:'bug',
+    question:'このコードのバグはどれ？',
+    code:`function greet(name) {\n    console.log("Hello" + Name);\n}`,
+    options:['セミコロンがない','Name は大文字（変数未定義）','引数の型が違う','console.logが使えない'],
+    answer:1, explanation:'引数は name（小文字）ですが本文で Name（大文字）を参照しているため ReferenceError。'
+  },
+  // JAVASCRIPT - INTERMEDIATE
+  {
+    id:27, lang:'javascript', diff:'intermediate', type:'output',
+    question:'このコードの出力は？',
+    code:`const obj = { a: 1, b: 2 };\nconst { a, c = 10 } = obj;\nconsole.log(a, c);`,
+    options:['1 undefined','1 10','undefined 10','エラー'],
+    answer:1, explanation:'分割代入でデフォルト値指定。a=1（存在する）、c は obj に無いので c=10。'
+  },
+  {
+    id:28, lang:'javascript', diff:'intermediate', type:'output',
+    question:'このコードの出力は？',
+    code:`console.log([1,2,3].map(x => x * 2));`,
+    options:['[1,2,3]','[2,4,6]','[3,6,9]','undefined'],
+    answer:1, explanation:'map は各要素に関数を適用した新配列を返します。1×2=2, 2×2=4, 3×2=6。'
+  },
+  {
+    id:29, lang:'javascript', diff:'intermediate', type:'value',
+    question:'Promise が resolve する値は？',
+    code:`const p = Promise.resolve(42)\n    .then(v => v * 2)\n    .then(v => v + 1);`,
+    options:['42','84','85','undefined'],
+    answer:2, explanation:'42 → ×2 = 84 → +1 = 85。'
+  },
+  {
+    id:30, lang:'javascript', diff:'intermediate', type:'output',
+    question:'このコードの出力は？',
+    code:`let count = 0;\nconst add = () => ++count;\nconst sub = () => --count;\nadd(); add(); sub();\nconsole.log(count);`,
+    options:['0','1','2','3'],
+    answer:1, explanation:'add()+1, add()+1, sub()-1 → 0+1+1-1 = 1。'
+  },
+  {
+    id:31, lang:'javascript', diff:'intermediate', type:'bug',
+    question:'このコードの問題は？',
+    code:`async function fetchData() {\n    const data = fetch("https://api.example.com");\n    return data.json();\n}`,
+    options:['fetch の前に await が抜けている','async は不要','return が間違い','URLが無効'],
+    answer:0, explanation:'fetch() は Promise を返すので await fetch(...) が必要です。await なしでは data は Promise オブジェクトになり、.json() が呼べません。'
+  },
+  {
+    id:32, lang:'javascript', diff:'intermediate', type:'calc',
+    question:'このコードは何をしている？',
+    code:`const unique = arr => [...new Set(arr)];`,
+    options:['配列をソートする','配列の重複を除去する','配列を逆順にする','配列の合計を返す'],
+    answer:1, explanation:'Set は重複を持たない集合。スプレッド構文で配列に戻すことで重複除去ができます。'
+  },
+  // JAVASCRIPT - ADVANCED
+  {
+    id:33, lang:'javascript', diff:'advanced', type:'output',
+    question:'このコードの出力は？',
+    code:`var x = 1;\nfunction f() {\n    console.log(x);\n    var x = 2;\n}\nf();`,
+    options:['1','2','undefined','ReferenceError'],
+    answer:2, explanation:'var は関数スコープで巻き上げ(hoisting)されます。console.log 時点では x は宣言済みだが未代入 → undefined。'
+  },
+  {
+    id:34, lang:'javascript', diff:'advanced', type:'output',
+    question:'このコードの出力は？',
+    code:`const a = { x: 1 };\nconst b = { ...a, y: 2 };\nb.x = 99;\nconsole.log(a.x);`,
+    options:['99','1','undefined','エラー'],
+    answer:1, explanation:'スプレッドはシャローコピー。b.x は a.x とは別のプロパティなので a.x は 1 のまま。'
+  },
+  {
+    id:35, lang:'javascript', diff:'advanced', type:'output',
+    question:'このコードの出力順は？',
+    code:`console.log("A");\nsetTimeout(() => console.log("B"), 0);\nconsole.log("C");`,
+    options:['A B C','A C B','B A C','C A B'],
+    answer:1, explanation:'setTimeout(..., 0) はイベントループのマクロタスクキューに入るため、同期処理（A, C）の後に実行されます。'
+  },
+  {
+    id:36, lang:'javascript', diff:'advanced', type:'calc',
+    question:'このコードは何をしている？',
+    code:`const memo = fn => {\n    const cache = {};\n    return (...args) => {\n        const key = JSON.stringify(args);\n        return key in cache ? cache[key] : (cache[key] = fn(...args));\n    };\n};`,
+    options:['関数を遅延評価する','関数の結果をキャッシュする（メモ化）','関数を合成する','非同期に変換する'],
+    answer:1, explanation:'引数をキーとしてキャッシュし、同じ引数での再実行を避けるメモ化（memoization）パターンです。'
+  },
+  // OTHER - BEGINNER
+  {
+    id:37, lang:'other', diff:'beginner', type:'output',
+    question:'HTML: このコードで表示されるのは？',
+    code:`<p style="color: red;">Hello</p>`,
+    options:['赤色のHello','青色のHello','Hello(スタイルなし)','エラー'],
+    answer:0, explanation:'インラインスタイル color: red で赤色テキスト "Hello" が表示されます。'
+  },
+  {
+    id:38, lang:'other', diff:'beginner', type:'value',
+    question:'CSS: この要素の幅は？',
+    code:`/* box-sizing: content-box (デフォルト) */\n.box {\n    width: 100px;\n    padding: 10px;\n    border: 5px solid;\n}`,
+    options:['100px','110px','120px','130px'],
+    answer:3, explanation:'content-box では width=100 に padding×2(20) + border×2(10) が加算 → 合計130px。'
+  },
+  {
+    id:39, lang:'other', diff:'beginner', type:'output',
+    question:'SQL: このクエリは何を返す？',
+    code:`SELECT COUNT(*) FROM users\nWHERE age > 18;`,
+    options:['18歳以上のユーザー一覧','18歳以上のユーザー数','全ユーザー数','18歳のユーザー数'],
+    answer:1, explanation:'COUNT(*) は行数を集計します。WHERE age > 18 の条件で絞り込んだ行数が返ります。'
+  },
+  {
+    id:40, lang:'other', diff:'beginner', type:'calc',
+    question:'Bash: このコマンドは何をする？',
+    code:`ls -la | grep ".txt" | wc -l`,
+    options:['txtファイルを削除する','txtファイルの数を数える','txtファイルを表示する','txtファイルを検索する'],
+    answer:1, explanation:'ls -la で全ファイル一覧 → .txt を含む行をフィルタ → wc -l で行数（ファイル数）をカウント。'
+  },
+  // OTHER - INTERMEDIATE
+  {
+    id:41, lang:'other', diff:'intermediate', type:'output',
+    question:'SQL: このクエリの結果は？',
+    code:`SELECT name, age FROM users\nORDER BY age DESC\nLIMIT 3;`,
+    options:['年齢が最小の3人','年齢が最大の3人','全員を年齢順','名前順3人'],
+    answer:1, explanation:'DESC は降順（大→小）。LIMIT 3 で上位3件 → 年齢が高い3人。'
+  },
+  {
+    id:42, lang:'other', diff:'intermediate', type:'value',
+    question:'正規表現: このパターンは何にマッチする？',
+    code:`/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$/`,
+    options:['URLアドレス','メールアドレス','電話番号','郵便番号'],
+    answer:1, explanation:'@ 記号を含み、ドメイン部分（.com等）を持つメールアドレスのパターンです。'
+  },
+  {
+    id:43, lang:'other', diff:'intermediate', type:'calc',
+    question:'この Dockerfile コマンドは何をしている？',
+    code:`COPY package*.json ./\nRUN npm ci\nCOPY . .`,
+    options:['依存関係を先にコピーしてキャッシュ効率化','全ファイルを一括コピー','npm install と同じ','不正なDockerfile'],
+    answer:0, explanation:'package.json を先にコピーして npm ci を実行することで、依存関係レイヤーをキャッシュし、ソース変更時の再インストールを避ける最適化パターン。'
+  },
+  // OTHER - ADVANCED
+  {
+    id:44, lang:'other', diff:'advanced', type:'output',
+    question:'Git: このコマンドの結果は？',
+    code:`git log --oneline --graph --all`,
+    options:['コミット一覧をグラフ形式で全ブランチ表示','最新コミットのdiff表示','ブランチ一覧','stash一覧'],
+    answer:0, explanation:'--oneline: 1行表示、--graph: アスキーグラフ、--all: 全ブランチ対象。ブランチ分岐/マージをビジュアル確認できます。'
+  },
+  {
+    id:45, lang:'other', diff:'advanced', type:'calc',
+    question:'このBigO記法の計算量は？',
+    code:`for (let i = 0; i < n; i++) {\n    for (let j = i; j < n; j++) {\n        // O(1) operation\n    }\n}`,
+    options:['O(n)','O(n log n)','O(n²)','O(2^n)'],
+    answer:2, explanation:'外ループ n回 × 内ループ 平均 n/2 回 → O(n²/2) = O(n²)。'
+  },
+  // EXTRA PYTHON
+  {
+    id:46, lang:'python', diff:'intermediate', type:'output',
+    question:'このコードの出力は？',
+    code:`a, b = 1, 2\na, b = b, a\nprint(a, b)`,
+    options:['1 2','2 1','エラー','None None'],
+    answer:1, explanation:'タプルアンパックによる変数交換。a=2, b=1 になります。'
+  },
+  {
+    id:47, lang:'python', diff:'beginner', type:'output',
+    question:'このコードの出力は？',
+    code:`print("abc" * 3)`,
+    options:['abc3','abcabcabc','abc abc abc','エラー'],
+    answer:1, explanation:'文字列 × 整数は文字列の繰り返しです。"abc" × 3 = "abcabcabc"。'
+  },
+  {
+    id:48, lang:'javascript', diff:'beginner', type:'output',
+    question:'このコードの出力は？',
+    code:`console.log(Boolean(""));`,
+    options:['true','false','null','undefined'],
+    answer:1, explanation:'空文字列 "" は falsy な値なので Boolean("") = false。'
+  },
+  {
+    id:49, lang:'javascript', diff:'intermediate', type:'output',
+    question:'このコードの出力は？',
+    code:`const arr = [1, 2, 3];\nconst doubled = arr.map(x => x * 2);\nconsole.log(arr, doubled);`,
+    options:['[2,4,6] [2,4,6]','[1,2,3] [2,4,6]','[1,2,3] [1,2,3]','undefined'],
+    answer:1, explanation:'map は元の配列を変更しない（immutable）。arr はそのまま、doubled は新配列。'
+  },
+  {
+    id:50, lang:'python', diff:'advanced', type:'output',
+    question:'このコードの出力は？',
+    code:`class A:\n    def hello(self):\n        return "A"\n\nclass B(A):\n    def hello(self):\n        return "B"\n\nclass C(B):\n    pass\n\nprint(C().hello())`,
+    options:['A','B','C','エラー'],
+    answer:1, explanation:'MRO（メソッド解決順序）: C → B → A。C に hello はないので B の hello が呼ばれ "B"。'
+  },
+  {
+    id:51, lang:'javascript', diff:'advanced', type:'output',
+    question:'このコードの出力は？',
+    code:`function* gen() {\n    yield 1;\n    yield 2;\n    yield 3;\n}\nconst g = gen();\nconsole.log(g.next().value);\nconsole.log(g.next().value);`,
+    options:['1 1','1 2','2 3','undefined undefined'],
+    answer:1, explanation:'ジェネレータ関数。next() を呼ぶたびに次の yield の値を返します。最初は 1、次は 2。'
+  },
+  {
+    id:52, lang:'other', diff:'intermediate', type:'bug',
+    question:'このSQL のバグはどれ？',
+    code:`SELECT * FROM orders\nJOIN customers ON orders.id = orders.customer_id\nWHERE status = 'active';`,
+    options:['WHERE句が間違い','JOIN条件でcustomers.idを参照していない','SELECT * は使えない','status列がない'],
+    answer:1, explanation:'ON orders.id = orders.customer_id は同じテーブル内の列を比較しています。正しくは ON orders.customer_id = customers.id。'
+  },
+  {
+    id:53, lang:'python', diff:'intermediate', type:'output',
+    question:'このコードの出力は？',
+    code:`data = {"x": [1, 2, 3]}\ncopy = data.copy()\ncopy["x"].append(4)\nprint(data["x"])`,
+    options:['[1, 2, 3]','[1, 2, 3, 4]','エラー','None'],
+    answer:1, explanation:'dict.copy() はシャローコピー。"x" のリスト自体は同じオブジェクトなので copy 側を変更すると data も変わります。'
+  },
+  {
+    id:54, lang:'javascript', diff:'intermediate', type:'output',
+    question:'このコードの出力は？',
+    code:`const x = [1, 2, 3];\nconst y = x;\ny.push(4);\nconsole.log(x.length);`,
+    options:['3','4','5','undefined'],
+    answer:1, explanation:'配列は参照型。y = x で同じ配列を参照するため、y.push(4) で x も変更されます。length = 4。'
+  },
+  {
+    id:55, lang:'python', diff:'beginner', type:'value',
+    question:'このコードの True/False は？',
+    code:`print(3 in [1, 2, 3, 4])\nprint(5 not in [1, 2, 3, 4])`,
+    options:['True True','False False','True False','False True'],
+    answer:0, explanation:'3 はリストに含まれるので True。5 はリストに含まれないので 5 not in [...] は True。'
+  }
+];
+
+// ====== STATE ======
+let state = {
+  questions: [],
+  current: 0,
+  score: 0,
+  answers: [],
+  timerInterval: null,
+  timerSeconds: 0,
+  timerLimit: 0,
+  timerMode: 'off'
+};
+
+// ====== localStorage ======
+function loadStats() {
+  return JSON.parse(localStorage.getItem('codeQuizStats') || '{"total":0,"correct":0,"wrong":0,"best":0}');
+}
+function saveStats(correct, wrong, score) {
+  const s = loadStats();
+  s.total += (correct + wrong);
+  s.correct += correct;
+  s.wrong += wrong;
+  s.best = Math.max(s.best, score);
+  localStorage.setItem('codeQuizStats', JSON.stringify(s));
+}
+function renderStats() {
+  const s = loadStats();
+  document.getElementById('stat-total').textContent = s.total;
+  document.getElementById('stat-accuracy').textContent = s.total > 0 ? Math.round(s.correct / s.total * 100) + '%' : '0%';
+  document.getElementById('stat-best').textContent = s.best;
+}
+
+// ====== SYNTAX HIGHLIGHT (simple) ======
+function highlight(code, lang) {
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  let s = esc(code);
+  if (lang === 'python') {
+    s = s.replace(/\b(def|class|return|if|elif|else|for|while|in|not|and|or|import|from|try|except|with|as|pass|lambda|yield|global|nonlocal|del|raise|True|False|None)\b/g, '<span class="kw">$1</span>');
+    s = s.replace(/#[^\n]*/g, '<span class="cm">$&</span>');
+    s = s.replace(/"([^"]*)"|'([^']*)'/g, '<span class="str">$&</span>');
+    s = s.replace(/\b(\d+\.?\d*)\b/g, '<span class="num">$1</span>');
+    s = s.replace(/\b(print|len|range|sum|type|list|dict|set|int|str|float|bool|append|get|copy)\b/g, '<span class="builtin">$1</span>');
+  } else if (lang === 'javascript') {
+    s = s.replace(/\b(const|let|var|function|return|if|else|for|while|of|in|new|class|extends|async|await|import|export|default|typeof|instanceof|true|false|null|undefined)\b/g, '<span class="kw">$1</span>');
+    s = s.replace(/\/\/[^\n]*/g, '<span class="cm">$&</span>');
+    s = s.replace(/"([^"]*)"|'([^']*)'|`([^`]*)`/g, '<span class="str">$&</span>');
+    s = s.replace(/\b(\d+\.?\d*)\b/g, '<span class="num">$1</span>');
+    s = s.replace(/\b(console|Math|Array|Object|Promise|JSON|Boolean|Number|String|Set|Map)\b/g, '<span class="builtin">$1</span>');
+  } else {
+    // SQL / Bash / other
+    s = s.replace(/\b(SELECT|FROM|WHERE|JOIN|ON|ORDER BY|GROUP BY|HAVING|LIMIT|INSERT|UPDATE|DELETE|COUNT|SUM|AVG|AND|OR|NOT|IN|AS|INNER|LEFT|RIGHT|OUTER|CREATE|TABLE|INDEX)\b/gi, '<span class="kw">$&</span>');
+    s = s.replace(/'[^']*'/g, '<span class="str">$&</span>');
+    s = s.replace(/--[^\n]*/g, '<span class="cm">$&</span>');
+    s = s.replace(/#[^\n]*/g, '<span class="cm">$&</span>');
+  }
+  return s;
+}
+
+// ====== SETUP ======
+function setup() {
+  renderStats();
+  document.getElementById('start-btn').onclick = startQuiz;
+}
+
+function startQuiz() {
+  const diff = document.getElementById('difficulty').value;
+  const lang = document.getElementById('language').value;
+  state.timerMode = document.getElementById('timer-mode').value;
+
+  let filtered = QUESTIONS.filter(q =>
+    (diff === 'all' || q.diff === diff) &&
+    (lang === 'all' || q.lang === lang)
+  );
+  if (filtered.length === 0) {
+    alert('条件に合う問題がありません。フィルターを変更してください。');
+    return;
+  }
+  // shuffle & take up to 20
+  filtered = filtered.sort(() => Math.random() - 0.5).slice(0, 20);
+  state.questions = filtered;
+  state.current = 0;
+  state.score = 0;
+  state.answers = [];
+
+  document.getElementById('setup-screen').classList.add('hidden');
+  document.getElementById('result-screen').classList.add('hidden');
+  document.getElementById('quiz-screen').classList.remove('hidden');
+  showQuestion();
+}
+
+// ====== QUESTION ======
+function showQuestion() {
+  const q = state.questions[state.current];
+  const total = state.questions.length;
+  const idx = state.current;
+
+  document.getElementById('progress-text').textContent = `問題 ${idx+1} / ${total}`;
+  document.getElementById('score-display').textContent = `スコア: ${state.score}`;
+  document.getElementById('progress-bar').style.width = `${(idx / total) * 100}%`;
+
+  const diffMap = {beginner:'入門', intermediate:'中級', advanced:'上級'};
+  const langMap = {python:'Python', javascript:'JavaScript', other:'その他'};
+  const typeMap = {output:'出力?', value:'値?', bug:'バグ?', calc:'計算?'};
+  document.getElementById('q-badge-diff').textContent = diffMap[q.diff] || q.diff;
+  document.getElementById('q-badge-lang').textContent = langMap[q.lang] || q.lang;
+  document.getElementById('q-badge-type').textContent = typeMap[q.type] || q.type;
+
+  document.getElementById('question-text').textContent = q.question;
+  const codeEl = document.getElementById('code-display');
+  codeEl.innerHTML = highlight(q.code, q.lang);
+
+  // Options
+  const grid = document.getElementById('options-grid');
+  grid.innerHTML = '';
+  q.options.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn bg-gray-800 hover:bg-gray-700 border border-gray-600 text-gray-200 font-mono text-sm px-4 py-3 rounded-xl text-left transition-all';
+    btn.setAttribute('role', 'radio');
+    btn.setAttribute('aria-label', `選択肢 ${i+1}: ${opt}`);
+    btn.innerHTML = `<span class="text-gray-500 mr-2">${String.fromCharCode(65+i)}.</span>${opt}`;
+    btn.onclick = () => selectAnswer(i);
+    btn.dataset.index = i;
+    grid.appendChild(btn);
+  });
+
+  document.getElementById('explanation-panel').classList.add('hidden');
+
+  // Timer
+  clearTimerUI();
+  if (state.timerMode !== 'off') {
+    startTimer(parseInt(state.timerMode));
+  }
+}
+
+function clearTimerUI() {
+  clearInterval(state.timerInterval);
+  document.getElementById('timer-display').classList.add('hidden');
+  document.getElementById('timer-bar-wrap').classList.add('hidden');
+  document.getElementById('timer-bar').style.width = '100%';
+  document.getElementById('timer-display').classList.remove('timer-pulse');
+}
+
+function startTimer(sec) {
+  state.timerLimit = sec;
+  state.timerSeconds = sec;
+  document.getElementById('timer-display').classList.remove('hidden');
+  document.getElementById('timer-bar-wrap').classList.remove('hidden');
+  updateTimerUI();
+  state.timerInterval = setInterval(() => {
+    state.timerSeconds--;
+    updateTimerUI();
+    if (state.timerSeconds <= 5) document.getElementById('timer-display').classList.add('timer-pulse');
+    if (state.timerSeconds <= 0) {
+      clearInterval(state.timerInterval);
+      timeUp();
+    }
+  }, 1000);
+}
+
+function updateTimerUI() {
+  document.getElementById('timer-display').textContent = `⏱ ${state.timerSeconds}s`;
+  const pct = (state.timerSeconds / state.timerLimit) * 100;
+  const bar = document.getElementById('timer-bar');
+  bar.style.transition = 'width 0.9s linear';
+  bar.style.width = pct + '%';
+  bar.className = `h-1.5 rounded-full transition-none ${state.timerSeconds <= 5 ? 'bg-red-500' : state.timerSeconds <= 10 ? 'bg-yellow-500' : 'bg-orange-500'}`;
+}
+
+function timeUp() {
+  disableOptions();
+  const q = state.questions[state.current];
+  markOptions(q.answer, -1);
+  showExplanation(false, q);
+  state.answers.push({q, chosen: -1, correct: false});
+}
+
+function selectAnswer(chosen) {
+  clearInterval(state.timerInterval);
+  clearTimerUI();
+  const q = state.questions[state.current];
+  const correct = chosen === q.answer;
+  disableOptions();
+  markOptions(q.answer, chosen);
+
+  if (correct) {
+    state.score += (state.timerMode !== 'off' ? Math.max(10, state.timerSeconds * 3) : 10);
+    document.getElementById('score-display').textContent = `スコア: ${state.score}`;
+    const btn = document.querySelector(`[data-index="${chosen}"]`);
+    btn && btn.classList.add('bounce');
+  } else {
+    const btn = document.querySelector(`[data-index="${chosen}"]`);
+    btn && btn.classList.add('shake');
+  }
+
+  state.answers.push({q, chosen, correct});
+  showExplanation(correct, q);
+}
+
+function disableOptions() {
+  document.querySelectorAll('.option-btn').forEach(b => b.disabled = true);
+}
+
+function markOptions(correct, chosen) {
+  document.querySelectorAll('.option-btn').forEach(btn => {
+    const i = parseInt(btn.dataset.index);
+    if (i === correct) {
+      btn.className = btn.className.replace(/bg-gray-\d+/, 'bg-green-800');
+      btn.classList.add('border-green-500', 'text-green-200');
+    } else if (i === chosen && chosen !== correct) {
+      btn.className = btn.className.replace(/bg-gray-\d+/, 'bg-red-900');
+      btn.classList.add('border-red-500', 'text-red-200');
+    }
+  });
+}
+
+function showExplanation(correct, q) {
+  const panel = document.getElementById('explanation-panel');
+  panel.classList.remove('hidden');
+  document.getElementById('result-icon').textContent = correct ? '✅' : '❌';
+  document.getElementById('result-text').textContent = correct ? '正解！' : (state.timerMode !== 'off' && state.timerSeconds <= 0 ? '時間切れ！' : '不正解…');
+  document.getElementById('result-text').className = `font-bold text-base ${correct ? 'text-green-400' : 'text-red-400'}`;
+  document.getElementById('explanation-text').textContent = q.explanation;
+
+  const nextBtn = document.getElementById('next-btn');
+  const isLast = state.current >= state.questions.length - 1;
+  nextBtn.textContent = isLast ? '結果を見る' : '次の問題 →';
+  nextBtn.onclick = isLast ? showResult : nextQuestion;
+}
+
+function nextQuestion() {
+  state.current++;
+  showQuestion();
+}
+
+function showResult() {
+  clearInterval(state.timerInterval);
+  document.getElementById('quiz-screen').classList.add('hidden');
+  document.getElementById('result-screen').classList.remove('hidden');
+
+  const correct = state.answers.filter(a => a.correct).length;
+  const wrong = state.answers.length - correct;
+  const accuracy = Math.round(correct / state.answers.length * 100);
+
+  saveStats(correct, wrong, state.score);
+  renderStats();
+
+  const emojis = accuracy >= 90 ? '🏆' : accuracy >= 70 ? '😊' : accuracy >= 50 ? '🙂' : '💪';
+  document.getElementById('result-emoji').textContent = emojis;
+  document.getElementById('final-score').textContent = `${state.score} pt`;
+  document.getElementById('r-correct').textContent = correct;
+  document.getElementById('r-wrong').textContent = wrong;
+  document.getElementById('r-accuracy').textContent = accuracy + '%';
+
+  // Review
+  const reviewList = document.getElementById('review-list');
+  reviewList.innerHTML = '<h3 class="text-sm font-semibold text-gray-400 mb-2">問題の振り返り</h3>';
+  state.answers.forEach((a, i) => {
+    const div = document.createElement('div');
+    div.className = `text-xs p-3 rounded-lg border ${a.correct ? 'bg-green-950 border-green-800 text-green-200' : 'bg-red-950 border-red-800 text-red-200'}`;
+    const typeMap = {output:'出力',value:'値',bug:'バグ',calc:'計算'};
+    div.innerHTML = `<span class="font-bold">${a.correct ? '✅' : '❌'} Q${i+1}</span> <span class="opacity-70">[${typeMap[a.q.type]||a.q.type}]</span> ${a.q.question}`;
+    reviewList.appendChild(div);
+  });
+
+  document.getElementById('retry-btn').onclick = startQuiz;
+  document.getElementById('back-btn').onclick = () => {
+    document.getElementById('result-screen').classList.add('hidden');
+    document.getElementById('setup-screen').classList.remove('hidden');
+  };
+}
+
+// Keyboard support
+document.addEventListener('keydown', e => {
+  const keys = ['1','2','3','4','a','b','c','d'];
+  const idx = keys.indexOf(e.key.toLowerCase());
+  if (idx >= 0 && idx < 4) {
+    const btn = document.querySelector(`[data-index="${idx}"]:not([disabled])`);
+    btn && btn.click();
+  }
+  if ((e.key === 'Enter' || e.key === ' ') && !document.getElementById('next-btn').closest('.hidden')) {
+    document.getElementById('next-btn').click();
+  }
+});
+
+setup();
+</script>
+</body>
+</html>
